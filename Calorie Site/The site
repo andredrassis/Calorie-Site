@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🍓 Fruit Calorie Picker</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green-light: #e8f5e9;
+      --green-mid:   #a5d6a7;
+      --green-dark:  #388e3c;
+      --yellow-warm: #fff9c4;
+      --accent:      #f9a825;
+      --text:        #2e3a23;
+      --text-soft:   #5a6a4a;
+      --radius:      18px;
+      --transition:  .25s cubic-bezier(.4,0,.2,1);
+    }
+
+    body {
+      font-family: 'Poppins', system-ui, sans-serif;
+      background: linear-gradient(135deg, #f1f8e9 0%, #fffde7 50%, #e8f5e9 100%);
+      min-height: 100vh;
+      color: var(--text);
+    }
+
+    /* ── HEADER ── */
+    header {
+      text-align: center;
+      padding: 3rem 1.5rem 1.5rem;
+    }
+    header h1 {
+      font-size: clamp(2rem, 5vw, 3rem);
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--green-dark), var(--accent));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    header p {
+      margin-top: .5rem;
+      color: var(--text-soft);
+      font-size: 1.05rem;
+    }
+
+    /* ── CONTROLS ── */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .75rem;
+      justify-content: center;
+      align-items: center;
+      padding: 1.25rem 1.5rem 2rem;
+    }
+    .search-wrap { position: relative; }
+    .search-wrap svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-soft);
+      pointer-events: none;
+    }
+    #search {
+      padding: .6rem 1rem .6rem 2.6rem;
+      border: 2px solid var(--green-mid);
+      border-radius: 50px;
+      font-family: inherit;
+      font-size: .95rem;
+      background: #fff;
+      color: var(--text);
+      outline: none;
+      width: 220px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+    #search:focus {
+      border-color: var(--green-dark);
+      box-shadow: 0 0 0 3px rgba(56,142,60,.15);
+    }
+    .sort-btn {
+      padding: .6rem 1.15rem;
+      border: 2px solid var(--green-mid);
+      border-radius: 50px;
+      background: #fff;
+      font-family: inherit;
+      font-size: .9rem;
+      font-weight: 500;
+      color: var(--text-soft);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .sort-btn:hover, .sort-btn.active {
+      background: var(--green-dark);
+      border-color: var(--green-dark);
+      color: #fff;
+    }
+    .compare-btn {
+      padding: .6rem 1.15rem;
+      border: 2px solid var(--accent);
+      border-radius: 50px;
+      background: #fff;
+      font-family: inherit;
+      font-size: .9rem;
+      font-weight: 500;
+      color: var(--accent);
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .compare-btn:hover, .compare-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* ── COMPARE BAR ── */
+    #compare-bar {
+      display: none;
+      background: linear-gradient(90deg, var(--green-dark), #558b2f);
+      color: #fff;
+      padding: .85rem 1.5rem;
+      font-weight: 600;
+      font-size: .95rem;
+      gap: 1rem;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    #compare-bar.visible { display: flex; }
+    #compare-bar button {
+      background: rgba(255,255,255,.25);
+      border: none;
+      color: #fff;
+      padding: .4rem .9rem;
+      border-radius: 50px;
+      font-family: inherit;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    #compare-bar button:hover { background: rgba(255,255,255,.4); }
+    #compare-bar button:disabled { opacity: .45; cursor: not-allowed; }
+
+    /* ── GRID ── */
+    #grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 1.5rem 4rem;
+    }
+    @media (max-width: 900px) { #grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 520px) { #grid { grid-template-columns: 1fr; } }
+
+    /* ── NO RESULTS ── */
+    #no-results {
+      display: none;
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-soft);
+      font-size: 1.1rem;
+    }
+    #no-results .big { font-size: 3rem; display: block; margin-bottom: .75rem; }
+
+    /* ── CARD ── */
+    .card {
+      background: #fff;
+      border-radius: var(--radius);
+      box-shadow: 0 2px 8px rgba(0,0,0,.08);
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform var(--transition), box-shadow var(--transition);
+      position: relative;
+      border: 2px solid transparent;
+      user-select: none;
+    }
+    .card:hover {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 8px 24px rgba(0,0,0,.14);
+    }
+    .card:focus-visible {
+      outline: 3px solid var(--green-dark);
+      outline-offset: 2px;
+    }
+    .card.selected-compare {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px rgba(249,168,37,.25);
+    }
+    .card.selected-compare::after {
+      content: '✓';
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: .8rem;
+      font-weight: 700;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* emoji display */
+    .card-emoji {
+      width: 100%;
+      aspect-ratio: 1;
+      background: var(--green-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 5rem;
+      transition: transform var(--transition);
+    }
+    .card:hover .card-emoji { transform: scale(1.1); }
+
+    .card-body {
+      padding: 1rem 1.1rem 1.25rem;
+      text-align: center;
+    }
+    .card-name {
+      font-size: 1.05rem;
+      font-weight: 600;
+    }
+    .card-cal {
+      margin-top: .25rem;
+      font-size: .88rem;
+      color: var(--text-soft);
+    }
+    .card-cal strong {
+      font-weight: 700;
+      color: var(--green-dark);
+    }
+
+    /* ── MODAL OVERLAY ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,.5);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 1rem;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition);
+    }
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: all;
+    }
+    .modal-box {
+      background: #fff;
+      border-radius: calc(var(--radius) * 1.5);
+      box-shadow: 0 16px 48px rgba(0,0,0,.22);
+      max-width: 420px;
+      width: 100%;
+      overflow: hidden;
+      transform: scale(.88) translateY(24px);
+      transition: transform var(--transition);
+    }
+    .modal-overlay.open .modal-box {
+      transform: scale(1) translateY(0);
+    }
+
+    /* detail modal */
+    .modal-emoji {
+      width: 100%;
+      aspect-ratio: 4/3;
+      background: var(--green-light);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8rem;
+    }
+    .modal-body {
+      padding: 1.75rem 2rem 2rem;
+    }
+    .modal-fruit-name {
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .modal-cal-badge {
+      display: inline-block;
+      margin-top: .75rem;
+      background: linear-gradient(135deg, var(--green-dark), #558b2f);
+      color: #fff;
+      font-size: 1.6rem;
+      font-weight: 700;
+      padding: .45rem 1.4rem;
+      border-radius: 50px;
+    }
+    .modal-cal-label {
+      display: block;
+      margin-top: .5rem;
+      font-size: .8rem;
+      color: var(--text-soft);
+      text-transform: uppercase;
+      letter-spacing: .4px;
+      font-weight: 500;
+    }
+    .modal-fact {
+      margin-top: 1.1rem;
+      background: var(--yellow-warm);
+      border-left: 4px solid var(--accent);
+      padding: .8rem 1rem;
+      border-radius: 0 var(--radius) var(--radius) 0;
+      font-size: .93rem;
+      line-height: 1.55;
+    }
+    .modal-close-btn {
+      display: block;
+      width: 100%;
+      margin-top: 1.5rem;
+      padding: .8rem;
+      background: var(--green-light);
+      border: none;
+      border-radius: 50px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--green-dark);
+      cursor: pointer;
+      transition: background var(--transition);
+    }
+    .modal-close-btn:hover { background: var(--green-mid); }
+
+    /* ── COMPARE MODAL ── */
+    #compare-modal .modal-box {
+      max-width: 700px;
+    }
+    .compare-header {
+      padding: 1.5rem 2rem .75rem;
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+    .compare-columns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+    }
+    .compare-col {
+      padding: 1rem 1.5rem 1.5rem;
+    }
+    .compare-col:first-child {
+      border-right: 2px solid var(--green-light);
+    }
+    .compare-col-emoji {
+      width: 100%;
+      aspect-ratio: 1;
+      background: var(--green-light);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4.5rem;
+    }
+    .compare-col-name {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: .75rem;
+    }
+    .compare-col-cal {
+      font-size: 1.7rem;
+      font-weight: 700;
+      color: var(--green-dark);
+    }
+    .compare-col-cal small {
+      font-size: .72rem;
+      font-weight: 500;
+      color: var(--text-soft);
+    }
+    .compare-col-fact {
+      font-size: .82rem;
+      color: var(--text-soft);
+      margin-top: .4rem;
+      line-height: 1.5;
+    }
+    .winner-badge {
+      display: inline-block;
+      background: var(--accent);
+      color: #fff;
+      font-size: .65rem;
+      font-weight: 700;
+      padding: .15rem .5rem;
+      border-radius: 50px;
+      margin-left: .4rem;
+      vertical-align: middle;
+      letter-spacing: .3px;
+    }
+    .compare-footer {
+      padding: .75rem 2rem 1.75rem;
+    }
+
+    /* ── FOOTER ── */
+    footer {
+      text-align: center;
+      padding: 2rem 1rem;
+      color: var(--text-soft);
+      font-size: .82rem;
+      border-top: 1px solid var(--green-light);
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍓 Fruit Calorie Picker</h1>
+  <p>Click any fruit to discover its calorie count &amp; nutritional highlight</p>
+</header>
+
+<div class="controls">
+  <div class="search-wrap">
+    <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+    </svg>
+    <input id="search" type="search" placeholder="Search fruits…" aria-label="Search fruits" autocomplete="off" />
+  </div>
+  <button class="sort-btn" data-sort="alpha">A → Z</button>
+  <button class="sort-btn" data-sort="cal-asc">Calories ↑</button>
+  <button class="sort-btn" data-sort="cal-desc">Calories ↓</button>
+  <button class="compare-btn" id="compare-toggle">⚖️ Compare Mode</button>
+</div>
+
+<div id="compare-bar">
+  <span id="compare-label">Select 2 fruits to compare</span>
+  <button id="compare-go" disabled>Compare Now</button>
+  <button id="compare-clear">Clear</button>
+</div>
+
+<!-- Main grid — cards injected here by JS -->
+<main id="grid" aria-label="Fruit gallery">
+  <div id="no-results">
+    <span class="big">🔍</span>
+    No fruits match your search.
+  </div>
+</main>
+
+<!-- Detail Modal -->
+<div class="modal-overlay" id="detail-overlay" role="dialog" aria-modal="true" aria-labelledby="detail-name">
+  <div class="modal-box">
+    <div class="modal-emoji" id="detail-emoji"></div>
+    <div class="modal-body">
+      <div class="modal-fruit-name" id="detail-name"></div>
+      <div class="modal-cal-badge" id="detail-cal"></div>
+      <span class="modal-cal-label">calories per 100 g</span>
+      <div class="modal-fact" id="detail-fact"></div>
+      <button class="modal-close-btn" id="detail-close">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Compare Modal -->
+<div class="modal-overlay" id="compare-modal" role="dialog" aria-modal="true" aria-label="Fruit comparison">
+  <div class="modal-box">
+    <div class="compare-header">⚖️ Fruit Comparison</div>
+    <div class="compare-columns" id="compare-columns"></div>
+    <div class="compare-footer">
+      <button class="modal-close-btn" id="compare-close">✕ Close</button>
+    </div>
+  </div>
+</div>
+
+<footer>Calorie data per 100 g &nbsp;·&nbsp; Built with vanilla HTML / CSS / JS</footer>
+
+<script>
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const fruits = [
+  { name: 'Apple',      emoji: '🍎', cal: 52,  fact: '🌿 Rich in dietary fibre and quercetin — great for heart health.' },
+  { name: 'Banana',     emoji: '🍌', cal: 89,  fact: '⚡ Excellent source of potassium, perfect for muscle recovery.' },
+  { name: 'Orange',     emoji: '🍊', cal: 47,  fact: '🍊 One orange gives you over 100% of your daily Vitamin C.' },
+  { name: 'Strawberry', emoji: '🍓', cal: 32,  fact: '❤️ Packed with antioxidants and manganese for bone health.' },
+  { name: 'Grape',      emoji: '🍇', cal: 69,  fact: '🔮 Contains resveratrol, linked to longevity and heart health.' },
+  { name: 'Watermelon', emoji: '🍉', cal: 30,  fact: '💧 92% water content — nature\'s best hydration snack.' },
+  { name: 'Pineapple',  emoji: '🍍', cal: 50,  fact: '🔥 Contains bromelain, a powerful enzyme that aids digestion.' },
+  { name: 'Mango',      emoji: '🥭', cal: 60,  fact: '☀️ High in Vitamin A, supporting eye health and immunity.' },
+  { name: 'Avocado',    emoji: '🥑', cal: 160, fact: '🥑 Rich in healthy monounsaturated fats and folate.' },
+  { name: 'Blueberry',  emoji: '🫐', cal: 57,  fact: '🧠 Among the highest antioxidant foods — boosts brain health.' },
+  { name: 'Kiwi',       emoji: '🥝', cal: 61,  fact: '✨ More Vitamin C per gram than oranges, plus Vitamin K.' },
+  { name: 'Pear',       emoji: '🍐', cal: 57,  fact: '🌾 High in fibre and copper, supporting gut & immune health.' },
+];
+
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let activeSort   = null;
+let compareMode  = false;
+let compareList  = [];   // holds up to 2 fruit indices
+
+// ── DOM REFS ──────────────────────────────────────────────────────────────────
+const grid          = document.getElementById('grid');
+const noResults     = document.getElementById('no-results');
+const searchInput   = document.getElementById('search');
+const detailOverlay = document.getElementById('detail-overlay');
+const compareModal  = document.getElementById('compare-modal');
+const compareBar    = document.getElementById('compare-bar');
+const compareLabel  = document.getElementById('compare-label');
+const compareGo     = document.getElementById('compare-go');
+
+// ── RENDER ────────────────────────────────────────────────────────────────────
+function getList() {
+  const q = searchInput.value.trim().toLowerCase();
+  let list = fruits.map((f, i) => ({ f, i }));
+
+  // filter
+  if (q) list = list.filter(({ f }) => f.name.toLowerCase().includes(q));
+
+  // sort
+  if (activeSort === 'alpha')    list.sort((a, b) => a.f.name.localeCompare(b.f.name));
+  if (activeSort === 'cal-asc')  list.sort((a, b) => a.f.cal - b.f.cal);
+  if (activeSort === 'cal-desc') list.sort((a, b) => b.f.cal - a.f.cal);
+
+  return list;
+}
+
+function render() {
+  // remove all existing cards
+  grid.querySelectorAll('.card').forEach(c => c.remove());
+
+  const list = getList();
+
+  if (list.length === 0) {
+    noResults.style.display = 'block';
+    return;
+  }
+  noResults.style.display = 'none';
+
+  list.forEach(({ f, i }) => {
+    const card = document.createElement('article');
+    card.className = 'card' + (compareList.includes(i) ? ' selected-compare' : '');
+    card.setAttribute('tabindex', '0');
+    card.setAttribute('role', 'button');
+    card.setAttribute('aria-label', `${f.name}, ${f.cal} calories per 100g`);
+    card.innerHTML =
+      `<div class="card-emoji">${f.emoji}</div>` +
+      `<div class="card-body">` +
+        `<div class="card-name">${f.name}</div>` +
+        `<div class="card-cal"><strong>${f.cal}</strong> cal / 100g</div>` +
+      `</div>`;
+
+    card.addEventListener('click', () => onCardClick(i));
+    card.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onCardClick(i); }
+    });
+
+    grid.appendChild(card);
+  });
+}
+
+// ── CARD CLICK ────────────────────────────────────────────────────────────────
+function onCardClick(idx) {
+  if (compareMode) {
+    pickForCompare(idx);
+  } else {
+    openDetail(idx);
+  }
+}
+
+// ── DETAIL MODAL ──────────────────────────────────────────────────────────────
+function openDetail(idx) {
+  const f = fruits[idx];
+  document.getElementById('detail-emoji').textContent = f.emoji;
+  document.getElementById('detail-name').textContent  = f.name;
+  document.getElementById('detail-cal').textContent   = f.cal + ' cal';
+  document.getElementById('detail-fact').textContent  = f.fact;
+  openOverlay(detailOverlay);
+}
+
+document.getElementById('detail-close').addEventListener('click', () => closeOverlay(detailOverlay));
+detailOverlay.addEventListener('click', e => { if (e.target === detailOverlay) closeOverlay(detailOverlay); });
+
+// ── COMPARE LOGIC ─────────────────────────────────────────────────────────────
+document.getElementById('compare-toggle').addEventListener('click', function () {
+  compareMode = !compareMode;
+  this.classList.toggle('active', compareMode);
+  compareBar.classList.toggle('visible', compareMode);
+  if (!compareMode) resetCompare();
+  render();
+});
+
+function pickForCompare(idx) {
+  if (compareList.includes(idx)) {
+    compareList = compareList.filter(x => x !== idx);
+  } else if (compareList.length < 2) {
+    compareList.push(idx);
+  } else {
+    compareList.shift();
+    compareList.push(idx);
+  }
+  syncCompareBar();
+  render();
+}
+
+function syncCompareBar() {
+  const n = compareList.length;
+  compareLabel.textContent =
+    n === 0 ? 'Select 2 fruits to compare' :
+    n === 1 ? '1 selected — pick one more' :
+    `${fruits[compareList[0]].name} vs ${fruits[compareList[1]].name}`;
+  compareGo.disabled = n < 2;
+}
+
+function resetCompare() {
+  compareList = [];
+  syncCompareBar();
+}
+
+document.getElementById('compare-clear').addEventListener('click', () => { resetCompare(); render(); });
+
+compareGo.addEventListener('click', openCompareModal);
+
+function openCompareModal() {
+  if (compareList.length < 2) return;
+  const [a, b] = compareList.map(i => fruits[i]);
+  const loIdx  = a.cal <= b.cal ? 0 : 1;
+
+  document.getElementById('compare-columns').innerHTML =
+    [a, b].map((f, idx) =>
+      `<div class="compare-col">` +
+        `<div class="compare-col-emoji">${f.emoji}</div>` +
+        `<div class="compare-col-name">${f.name}${idx === loIdx ? '<span class="winner-badge">🏆 Lower Cal</span>' : ''}</div>` +
+        `<div class="compare-col-cal">${f.cal} <small>cal / 100g</small></div>` +
+        `<div class="compare-col-fact">${f.fact}</div>` +
+      `</div>`
+    ).join('');
+
+  openOverlay(compareModal);
+}
+
+document.getElementById('compare-close').addEventListener('click', () => closeOverlay(compareModal));
+compareModal.addEventListener('click', e => { if (e.target === compareModal) closeOverlay(compareModal); });
+
+// ── OVERLAY HELPERS ───────────────────────────────────────────────────────────
+function openOverlay(el)  { el.classList.add('open');    document.body.style.overflow = 'hidden'; }
+function closeOverlay(el) { el.classList.remove('open'); document.body.style.overflow = ''; }
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    closeOverlay(detailOverlay);
+    closeOverlay(compareModal);
+  }
+});
+
+// ── SEARCH ────────────────────────────────────────────────────────────────────
+searchInput.addEventListener('input', render);
+
+// ── SORT ──────────────────────────────────────────────────────────────────────
+document.querySelectorAll('.sort-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const s = btn.dataset.sort;
+    if (activeSort === s) {
+      activeSort = null;
+      btn.classList.remove('active');
+    } else {
+      activeSort = s;
+      document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    render();
+  });
+});
+
+// ── BOOT ──────────────────────────────────────────────────────────────────────
+render();
+</script>
+</body>
+</html>
